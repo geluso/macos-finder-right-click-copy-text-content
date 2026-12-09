@@ -1,5 +1,7 @@
 # Copy Text Content
 
+<img src="Resources/AppIcon-macOS.png" alt="Copy Text Content app icon: a black cat wearing a turquoise collar with a gold copy-symbol tag" width="144">
+
 Right-click a file in Finder and choose **Copy Text Content**, then paste with **⌘V**. The app copies one plain-text file at a time, including source code, Markdown, and CSV. It reads UTF-8 and UTF-16 or UTF-32 files with a byte-order mark. PDF, Word, and image text extraction are outside this version’s scope.
 
 ## Build and try it

@@ -4,6 +4,16 @@
 
 Right-click a file in Finder and choose **Copy Text Content**, then paste with **⌘V**. The app copies one plain-text file at a time, including CSV, JSON, Markdown, and source code such as Swift, Python, JavaScript, and TypeScript. It reads ASCII, UTF-8, and UTF-16 or UTF-32 with a byte-order mark, regardless of the file extension. PDF, Word, and image text extraction are outside this version’s scope.
 
+## Screenshots
+
+**Finder right-click menu**
+
+<img src="docs/screenshots/finder-menu.png" alt="Finder’s right-click menu with Copy Text Content highlighted for a JSON file" width="640">
+
+**App settings**
+
+<img src="docs/screenshots/settings.png" alt="Settings showing Launch at Login, the meow toggle and sound picker, and the file-size confirmation limit" width="640">
+
 ## Build and try it
 
 On macOS 13 or later with Apple’s Command Line Tools installed, run:

@@ -6,10 +6,12 @@ app="build/Copy Text Content.app"
 extension="$app/Contents/PlugIns/CopyTextFinderExtension.appex"
 iconset="build/AppIcon.iconset"
 target="$(uname -m)-apple-macos13.0"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$extension/Contents/MacOS" "$iconset" build/module-cache
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Meows" "$extension/Contents/MacOS" "$iconset" build/module-cache
 plutil -lint Info.plist FinderExtension/Info.plist FinderExtension/Entitlements.plist
 cp Info.plist "$app/Contents/Info.plist"
 cp FinderExtension/Info.plist "$extension/Contents/Info.plist"
+rm -f "$app/Contents/Resources/Meow.wav"
+cp Resources/Meows/*.wav "$app/Contents/Resources/Meows/"
 for points in 16 32 128 256 512; do
     sips -z "$points" "$points" Resources/AppIcon-macOS.png \
         --out "$iconset/icon_${points}x${points}.png" >/dev/null

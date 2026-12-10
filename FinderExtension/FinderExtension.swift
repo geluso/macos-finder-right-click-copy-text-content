@@ -14,9 +14,7 @@ final class FinderExtension: FIFinderSync {
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         guard menuKind == .contextualMenuForItems,
-              let files = FIFinderSyncController.default().selectedItemURLs(),
-              files.count == 1, let file = files.first, file.isFileURL,
-              !file.hasDirectoryPath else {
+              let file = selectedFile() else {
             return nil
         }
 
@@ -32,17 +30,37 @@ final class FinderExtension: FIFinderSync {
         return menu
     }
 
-    @objc private func copyText(_ sender: NSMenuItem) {
-        guard let file = sender.representedObject as? URL else { return }
+    private func selectedFile() -> URL? {
+        guard let files = FIFinderSyncController.default().selectedItemURLs(),
+              files.count == 1, let file = files.first,
+              file.isFileURL, !file.hasDirectoryPath else {
+            return nil
+        }
+        return file
+    }
 
+    @objc private func copyText(_ sender: NSMenuItem) {
         logger.notice("Selected Copy Text Content from the Finder menu.")
+        guard let file = selectedFile() ?? sender.representedObject as? URL else {
+            logger.error("Couldn’t get the selected file from Finder.")
+            NSSound.beep()
+            return
+        }
+
         DispatchQueue.main.async { [logger] in
             let request = NSPasteboard.withUniqueName()
             defer { request.releaseGlobally() }
-            guard request.writeObjects([file as NSURL]), NSPerformService("Copy Text Content", request) else {
-                logger.error("Couldn’t send the selected file to the Copy Text Content service.")
+            guard request.writeObjects([file as NSURL]) else {
+                logger.error("Couldn’t write the selected file URL to the Services pasteboard.")
+                NSSound.beep()
                 return
             }
+            guard NSPerformService("Copy Text Content", request) else {
+                logger.error("Couldn’t send the selected file to the Copy Text Content service.")
+                NSSound.beep()
+                return
+            }
+            logger.notice("Sent the selected file to the Copy Text Content service.")
         }
     }
 }

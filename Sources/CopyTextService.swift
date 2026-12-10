@@ -4,25 +4,31 @@ import OSLog
 final class CopyTextService: NSObject {
     private let logger = Logger(subsystem: "com.geluso.CopyTextContent", category: "Service")
     private var isCopyInProgress = false
+    private var meowSound: NSSound?
 
     @objc(copyTextContent:userData:error:)
     func copyTextContent(
         _ input: NSPasteboard,
         userData: String?,
-        error serviceError: AutoreleasingUnsafeMutablePointer<NSString?>?
+        error _: AutoreleasingUnsafeMutablePointer<NSString?>?
     ) {
-        logger.notice("Received a Copy Text Content request.")
         let files = input.readObjects(
             forClasses: [NSURL.self],
             options: [.urlReadingFileURLsOnly: true]
         ) as? [URL] ?? []
-        let failure = copyText(from: files)
-        serviceError?.pointee = failure as NSString?
+        logger.notice("Received a Copy Text Content request with \(files.count, privacy: .public) file URL(s).")
+
+        // Finish the Services handoff before showing a dialog or reading the file.
+        DispatchQueue.main.async { [self] in
+            copyText(from: files)
+        }
     }
 
-    private func copyText(from files: [URL]) -> String? {
+    private func copyText(from files: [URL]) {
         guard !isCopyInProgress else {
-            return "Finish the current copy before starting another."
+            logger.error("Copy request skipped because another copy is in progress.")
+            NSSound.beep()
+            return
         }
         isCopyInProgress = true
         defer { isCopyInProgress = false }
@@ -32,20 +38,24 @@ final class CopyTextService: NSObject {
                 throw CopyError.selectOneFile
             }
             let limit = CopyConfirmationLimit.current
+            logger.notice("Reading the selected file with the confirmation setting \(limit.label, privacy: .public).")
             let text = try Self.readText(from: file, limit: limit) { size in
                 self.confirmCopy(of: file, size: size, limit: limit)
             }
             guard let text else {
                 logger.notice("Copy canceled at the file size confirmation.")
-                return nil
+                return
             }
+            logger.notice("Writing \(text.utf8.count, privacy: .public) UTF-8 bytes to the clipboard.")
             let clipboard = NSPasteboard.general
             clipboard.clearContents()
             guard clipboard.setString(text, forType: .string) else {
                 throw CopyError.clipboardUnavailable
             }
             logger.notice("Copied text to the clipboard.")
-            return nil
+            if CopySoundPreference.isEnabled {
+                playMeow(MeowSound.current)
+            }
         } catch {
             if let copyError = error as? CopyError {
                 logger.error("Copy failed. \(copyError.localizedDescription, privacy: .public)")
@@ -53,21 +63,43 @@ final class CopyTextService: NSObject {
                 let failure = error as NSError
                 logger.error("Copy failed (\(failure.domain, privacy: .public), code \(failure.code, privacy: .public)).")
             }
-            return error.localizedDescription
+            NSSound.beep()
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Couldn’t copy text"
+            alert.informativeText = error.localizedDescription
+            alert.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
+    func playMeow(_ meow: MeowSound) {
+        guard let url = meow.audioURL(in: .main),
+              let sound = NSSound(contentsOf: url, byReference: false) else {
+            logger.error("Couldn’t load the copy sound \(meow.rawValue, privacy: .public).")
+            return
+        }
+        meowSound?.stop()
+        meowSound = sound
+        if sound.play() {
+            logger.notice("Started playing the copy sound \(meow.rawValue, privacy: .public).")
+        } else {
+            logger.error("Couldn’t play the copy sound \(meow.rawValue, privacy: .public).")
         }
     }
 
     private func confirmCopy(of file: URL, size: UInt64, limit: CopyConfirmationLimit) -> Bool {
-        logger.notice("Showing the file size confirmation.")
+        logger.notice("Showing the file-size confirmation for \(size, privacy: .public) bytes.")
         let displaySize = ByteCountFormatter.string(fromByteCount: Int64(clamping: size), countStyle: .file)
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Copy this large file?"
         alert.informativeText = "“\(file.lastPathComponent)” is \(displaySize) (\(size.formatted()) bytes) and exceeds your \(limit.label) limit. Copy its text to the clipboard?"
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Copy Text")
+        alert.addButton(withTitle: "Copy Text").keyEquivalent = "\r"
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertSecondButtonReturn
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     static func readText(

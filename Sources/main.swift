@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import OSLog
 import SwiftUI
 
@@ -17,6 +18,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        // Explicit launches show Settings. Login items start in the menu bar.
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == kAEOpenApplication else {
+            return false
+        }
+        if event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            logger.notice("Opened as a login item. Starting in the menu bar.")
+            return false
+        }
         showSettings()
         return true
     }
@@ -47,8 +57,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Copy Text Content"
             let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-            let content = SettingsView(appName: appName, appIcon: icon)
-            let window = NSWindow(contentViewController: NSHostingController(rootView: content))
+            let content = SettingsView(appName: appName, appIcon: icon, playMeow: service.playMeow)
+            let window = SettingsWindow(contentViewController: NSHostingController(rootView: content))
             window.title = "\(appName) Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
